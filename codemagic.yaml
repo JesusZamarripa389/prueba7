@@ -1,0 +1,93 @@
+# codemagic.yaml - Bikers run
+# este archivo debe estar en la raiz del repositorio.
+# el script busca solo el BikersRun.xcodeproj, asi funciona aunque este dentro de otra carpeta.
+
+workflows:
+  # 1) compila para simulador y sube la app a appetize.io para probarla en el navegador
+  appetize-simulador:
+    name: Bikers run - Appetize (simulador)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+      groups:
+        - appetize # aqui va la variable APPETIZE_API_TOKEN (y opcional APPETIZE_PUBLIC_KEY)
+    scripts:
+      - name: Compilar para simulador
+        script: |
+          # aqui se busca el proyecto dentro del repositorio
+          PROJECT=$(find "$CM_BUILD_DIR" -name "BikersRun.xcodeproj" -not -path "*/build/*" | head -n 1)
+          if [ -z "$PROJECT" ]; then
+            echo "no se encontro BikersRun.xcodeproj en el repositorio"
+            find "$CM_BUILD_DIR" -maxdepth 3 -not -path "*/.git*"
+            exit 1
+          fi
+          echo "proyecto: $PROJECT"
+          # se compila para x86_64 y arm64 para que funcione en appetize
+          xcodebuild build \
+            -project "$PROJECT" \
+            -scheme "BikersRun" \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$CM_BUILD_DIR/build" \
+            ARCHS="x86_64 arm64" ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Comprimir la app
+        script: |
+          cd "$CM_BUILD_DIR/build/Build/Products/Debug-iphonesimulator"
+          zip -r "$CM_BUILD_DIR/BikersRun-simulador.zip" BikersRun.app
+      - name: Subir a Appetize
+        script: |
+          if [ -z "$APPETIZE_API_TOKEN" ]; then
+            echo "no hay APPETIZE_API_TOKEN, se omite la subida"
+            exit 0
+          fi
+          # si ya existe la app en appetize se actualiza, si no se crea una nueva
+          URL="https://api.appetize.io/v1/apps"
+          if [ -n "$APPETIZE_PUBLIC_KEY" ]; then
+            URL="$URL/$APPETIZE_PUBLIC_KEY"
+          fi
+          curl --fail -X POST "$URL" \
+            -H "X-API-KEY: $APPETIZE_API_TOKEN" \
+            -F "file=@$CM_BUILD_DIR/BikersRun-simulador.zip" \
+            -F "platform=ios" | tee "$CM_BUILD_DIR/appetize.json"
+    artifacts:
+      - BikersRun-simulador.zip
+      - appetize.json
+
+  # 2) compila para iphone y arma un archivo .ipa (sin firmar)
+  ipa-iphone:
+    name: Bikers run - IPA para iPhone
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Compilar para iPhone
+        script: |
+          # aqui se busca el proyecto dentro del repositorio
+          PROJECT=$(find "$CM_BUILD_DIR" -name "BikersRun.xcodeproj" -not -path "*/build/*" | head -n 1)
+          if [ -z "$PROJECT" ]; then
+            echo "no se encontro BikersRun.xcodeproj en el repositorio"
+            find "$CM_BUILD_DIR" -maxdepth 3 -not -path "*/.git*"
+            exit 1
+          fi
+          echo "proyecto: $PROJECT"
+          xcodebuild build \
+            -project "$PROJECT" \
+            -scheme "BikersRun" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$CM_BUILD_DIR/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      - name: Armar el IPA
+        script: |
+          # un ipa es solo la carpeta Payload con la app adentro, comprimida
+          cd "$CM_BUILD_DIR"
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/BikersRun.app Payload/
+          zip -r BikersRun.ipa Payload
+    artifacts:
+      - BikersRun.ipa
