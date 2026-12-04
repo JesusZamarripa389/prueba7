@@ -81,26 +81,14 @@ struct GameView: View {
                     Image(carro.imagen)
                         .resizable().scaledToFit()
                         .frame(width: w * 0.16, height: h * 0.14)
-                        .shadow(color: .black.opacity(0.5), radius: 4, x: 3, y: 4)
                         .position(x: carro.x * w, y: carro.y * h)
                 }
-                // la moto se ladea al moverse y parpadea mientras es invencible
+                // la moto parpadea mientras es invencible
                 Image(corredor.motoElegida)
                     .resizable().scaledToFit()
                     .frame(width: w * 0.15, height: h * 0.14)
-                    .rotationEffect(.degrees(game.giro))
                     .opacity(Int(game.invencible * 6) % 2 == 1 ? 0.4 : 1)
-                    .shadow(color: game.invencible > 0 ? Color.yellow : Color.black.opacity(0.5),
-                            radius: game.invencible > 0 ? 12 : 4)
                     .position(x: game.motoX * w, y: game.motoY * h)
-                // el circulo indica que se tiene escudo
-                if game.escudo {
-                    Circle()
-                        .stroke(Color.cyan, lineWidth: 3)
-                        .background(Circle().fill(Color.cyan.opacity(0.15)))
-                        .frame(width: h * 0.15, height: h * 0.15)
-                        .position(x: game.motoX * w, y: game.motoY * h)
-                }
                 if game.gameOver {
                     Text("💥")
                         .font(.system(size: w * 0.25))
@@ -136,12 +124,9 @@ struct GameView: View {
                 }
                 .accessibilityLabel("Pausa")
                 Spacer()
-                VStack(spacing: 0) {
-                    Text("\(Int(game.distancia)) m")
-                        .font(.title.bold().monospacedDigit())
-                    Text("\(game.kmh) km/h").font(.caption.monospacedDigit())
-                }
-                .etiqueta()
+                Text("\(Int(game.distancia)) m")
+                    .font(.title.bold().monospacedDigit())
+                    .etiqueta()
                 Spacer()
                 HStack(spacing: 4) {
                     Image("moneda").resizable().frame(width: 22, height: 22)
@@ -182,10 +167,10 @@ struct GameView: View {
         .padding()
     }
 
-    // aqui se arma la linea con el claxon y los poderes activos
+    // aqui se arma la linea con el claxon, la vida extra y el iman
     private var textoPoderes: String {
         var texto = textoClaxon
-        if game.escudo { texto += "  🛡️" }
+        if game.vidas > 1 { texto += "  ❤️ +1" }
         if game.iman > 0 { texto += "  🧲 \(Int(game.iman.rounded(.up))) s" }
         return texto
     }

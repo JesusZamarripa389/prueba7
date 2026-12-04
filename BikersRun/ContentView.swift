@@ -32,7 +32,7 @@ struct ContentView: View {
         NavigationStack {
             VStack(spacing: 12) {
                 Text("BIKERS RUN")
-                    .font(.system(size: 38, weight: .black).italic())
+                    .font(.largeTitle.bold())
                     .foregroundStyle(.orange)
                 datosCorredor
                 garage
@@ -56,7 +56,7 @@ struct ContentView: View {
             }
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(Color(uiColor: .systemBackground))
             .contentShape(Rectangle())
             // aqui se detecta si se desliza la pantalla hacia un lado
             .gesture(DragGesture(minimumDistance: 30)
@@ -102,16 +102,13 @@ struct ContentView: View {
                 Image("moneda").resizable().frame(width: 26, height: 26)
                 Text("\(corredor.monedas)").font(.title3.bold())
             }
-            .padding(12)
-            .background(Color(uiColor: .secondarySystemGroupedBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 16))
         } else {
             Text("Elige o crea un corredor para poder jugar.")
                 .multilineTextAlignment(.center)
         }
     }
 
-    // aqui se ve la moto sobre la carretera, con flechas y puntos
+    // aqui se ve la moto con una flecha a cada lado
     private var garage: some View {
         VStack {
             HStack {
@@ -119,43 +116,26 @@ struct ContentView: View {
                 Spacer()
                 Image(moto.id)
                     .resizable().scaledToFit()
-                    .shadow(color: .black.opacity(0.6), radius: 8, x: 4, y: 6)
-                    .id(moto.id)
-                    .transition(.scale.combined(with: .opacity))
                 Spacer()
                 flecha("chevron.right", "Moto siguiente", 1)
             }
             .frame(maxHeight: .infinity)
-            HStack {
-                ForEach(motos.indices, id: \.self) { i in
-                    Circle()
-                        .fill(i == motoVista ? Color.orange : Color.white.opacity(0.5))
-                        .frame(width: 8, height: 8)
-                }
-            }
             Text("Desliza o agita el iPhone a un lado")
                 .font(.caption)
-                .foregroundStyle(.white)
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            Image("carreteraCiudad")
-                .resizable().scaledToFill()
-                .overlay(Color.black.opacity(0.25))
-                .allowsHitTesting(false)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 24))
+        .foregroundStyle(.black)
+        .background(Color.gray)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 
     private func flecha(_ icono: String, _ texto: String, _ paso: Int) -> some View {
         Button { cambiarMoto(paso) } label: {
             Image(systemName: icono)
                 .font(.title2.bold())
-                .foregroundStyle(.white)
+                .foregroundStyle(.black)
                 .frame(width: 44, height: 44)
-                .background(Color.black.opacity(0.5))
-                .clipShape(Circle())
         }
         .accessibilityLabel(texto)
     }
@@ -205,9 +185,7 @@ struct ContentView: View {
 
     // aqui se pasa a la siguiente (1) o a la anterior (-1), y al final da la vuelta
     private func cambiarMoto(_ paso: Int) {
-        withAnimation(.easeOut(duration: 0.2)) {
-            motoVista = (motoVista + paso + motos.count) % motos.count
-        }
+        motoVista = (motoVista + paso + motos.count) % motos.count
         // si el corredor ya la compro, queda elegida para jugar
         if let corredor, corredor.tiene(moto) {
             corredor.motoElegida = moto.id

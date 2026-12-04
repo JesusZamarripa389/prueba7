@@ -19,7 +19,7 @@ struct Moto: Identifiable {
 let motos = [
     Moto(id: "moto", nombre: "Roja", precio: 0, ventaja: "Sin ventaja"),
     Moto(id: "motoAzul", nombre: "Azul", precio: 100, ventaja: "El imán dura el doble"),
-    Moto(id: "motoVerde", nombre: "Verde", precio: 250, ventaja: "Empieza con escudo"),
+    Moto(id: "motoVerde", nombre: "Verde", precio: 250, ventaja: "Empieza con una vida extra"),
     Moto(id: "motoMorada", nombre: "Morada", precio: 500,
          ventaja: "El claxon se recarga en la mitad de tiempo"),
     Moto(id: "motoDorada", nombre: "Dorada", precio: 1200,

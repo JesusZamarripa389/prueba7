@@ -25,7 +25,6 @@ struct Carro: Identifiable {
 enum TipoObjeto: String {
     case moneda = "moneda"
     case iman = "iman"
-    case escudo = "escudo"
     case rayo = "rayo"
 }
 
@@ -53,9 +52,10 @@ final class GameModel: ObservableObject {
     @Published var monedas = 0
     @Published var rebases = 0
     @Published var claxones = 0
-    // poderes: segundos de iman y si se tiene escudo
+    // segundos que quedan de iman
     @Published var iman: Double = 0
-    @Published var escudo = false
+    // choques que aguanta la moto antes de perder
+    @Published var vidas = 1
     // mensaje corto que sale arriba de la carretera
     @Published var aviso = ""
     @Published var gameOver = false
@@ -67,8 +67,6 @@ final class GameModel: ObservableObject {
     @Published var recarga: Double = 20
     // cuenta regresiva antes de arrancar (3, 2, 1)
     @Published var cuenta: Double = 3
-    // grados que se inclina el dibujo de la moto al moverse
-    @Published var giro: Double = 0
     // -1 = izquierda, 0 = quieto, 1 = derecha (lo cambian los toques en los lados)
     var direccion: CGFloat = 0
     private let motion = CMMotionManager()
@@ -99,13 +97,10 @@ final class GameModel: ObservableObject {
     var avanceCarretera: CGFloat {
         (CGFloat(distancia) / 100 * rapidezCarretera).truncatingRemainder(dividingBy: 1)
     }
-    // solo es para mostrar en pantalla
-    var kmh: Int { Int(velocidad * 200) }
 
     // hasta donde puede llegar la moto y a que altura de la pantalla va
     let limites: ClosedRange<CGFloat> = 0.15...0.85
     let motoY: CGFloat = 0.8
-    private var xAnterior: CGFloat = 0.5
 
     // aqui se leen los ajustes que se guardan en la pantalla de ajustes
     private let ajustes = UserDefaults.standard
@@ -220,8 +215,6 @@ final class GameModel: ObservableObject {
     }
     func reset() {
         motoX = 0.5
-        xAnterior = 0.5
-        giro = 0
         cuenta = 3
         carros = []
         objetos = []
@@ -229,8 +222,8 @@ final class GameModel: ObservableObject {
         rebases = 0
         claxones = 0
         iman = 0
-        // la moto verde empieza con escudo
-        escudo = moto == "motoVerde"
+        // la moto verde empieza con una vida extra
+        vidas = moto == "motoVerde" ? 2 : 1
         aviso = ""
         tiempoObjeto = 2
         distancia = 0
@@ -271,11 +264,6 @@ final class GameModel: ObservableObject {
         if control == .tactil {
             move(to: motoX + direccion * 0.9 * dt)
         }
-
-        // la moto se ladea segun que tan rapido se mueve hacia un lado
-        let ladeo = min(15, max(-15, Double((motoX - xAnterior) / max(dt, 0.001)) * 18))
-        giro += (ladeo - giro) * min(1, 10 * Double(dt))
-        xAnterior = motoX
 
         // durante la cuenta regresiva solo se puede mover la moto
         if cuenta > 0 {
@@ -333,15 +321,17 @@ final class GameModel: ObservableObject {
             }
         } else {
             recarga = max(0, recarga - Double(dt))
-            if choca && escudo {
-                // el escudo aguanta un choque y quita el carro
-                escudo = false
-                carros.removeAll { chocaCon($0) }
-                avisar("¡El escudo te salvó!")
+            if choca {
+                // cada choque quita una vida, al quedarse sin vidas se pierde
+                vidas -= 1
+                if vidas == 0 {
+                    chocar()
+                    return
+                }
+                // si todavia queda una, se quitan los carros para poder seguir
+                carros = []
+                avisar("¡Usaste tu vida extra!")
                 vibrar(.heavy)
-            } else if choca {
-                chocar()
-                return
             }
             revisarRebases()
         }
@@ -380,7 +370,7 @@ final class GameModel: ObservableObject {
             let x = CGFloat.random(in: limites)
             if Int.random(in: 1...5) == 1 {
                 // 1 de cada 5 veces sale un poder
-                let poderes: [TipoObjeto] = [.iman, .escudo, .rayo]
+                let poderes: [TipoObjeto] = [.iman, .rayo]
                 objetos.append(Objeto(x: x, y: -0.1, tipo: poderes.randomElement() ?? .iman))
             } else {
                 // las demas veces sale una fila de 3 a 5 monedas
@@ -412,9 +402,6 @@ final class GameModel: ObservableObject {
             // con la moto azul el iman dura el doble
             iman = moto == "motoAzul" ? 16 : 8
             avisar("¡Imán de monedas!")
-        case .escudo:
-            escudo = true
-            avisar("¡Escudo! Aguantas un choque")
         case .rayo:
             // si el claxon no se estaba recargando, da monedas
             if recarga > 0 {
